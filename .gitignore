@@ -2,6 +2,7 @@
 *.out
 *.o
 *.obj
+*.temp.asm
 
 
 bin/
