@@ -34,13 +34,14 @@ tg_arena_wall BYTE 0bah  ; hex value of '║' character in unsigned ascii
 tg_arena_base BYTE 0c8h, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0bch, 0  ; hex array for "╚══════════╝" character array
 
 ; gravity timer
-tg_gravity WORD 400
+tg_gravity DWORD 600
 tg_time_start DWORD ?
 tg_time_now DWORD ?
 tg_time_elapsed DWORD ?
 
 ; global general purpose var
 is_game_over BYTE 0
+gameover_msg BYTE 0ah, 0ah, "Game Over", 0ah, 0ah, 0
 
 ; game variables
 score WORD 0
@@ -49,8 +50,8 @@ lines_cleared WORD 0
 ; general ui stuff
 clr_scr_code BYTE 01bh, "[H", 01bh, "[J", 0
 newline BYTE 0ah
-no_collision_msg BYTE 0ah, "no collision with base", 0ah, 0
-place_block_msg BYTE "printed one row", 0ah, 0
+score_field BYTE "Score: ", 0
+lines_cleared_field BYTE "Lines cleared: ", 0
 
 ; allocation stuff
 allocation_msg BYTE "Heap Allocation Failed", 0
@@ -59,37 +60,234 @@ allocation_msg BYTE "Heap Allocation Failed", 0
 ; all the defined functions
 ; spawn_block
 ; update arena
+; clear lines
+; take input
 ; print arena;
 ; no_collision
 ; clr_scrn
-
-
 .code
+
+no_collision PROTO, tg_new_x:BYTE, tg_new_y:BYTE
+
+
 main PROC
-    call spawn_block
-    ; call take_input
+    call GetTickCount
+    mov tg_time_start, eax
+    call writedec
+    call crlf
     loop1:
-        call print_arena
-        call no_collision
-        ; call crlf
-        ; call writedec
-        cmp eax, 1
-        je move_down
-        call update_arena
-        jmp spawn_new_block
-        exit
-    move_down:
-        inc tg_block_y
-        mov eax, 1000
-        push eax
-        call sleep
-        jmp loop1
-    spawn_new_block:
         call spawn_block
-        jmp loop1
+        call check_game_over
+        call print_arena
+        loop2:
+            call take_input
+            call print_arena
+            call sleep_delay
+            call GetTickCount
+            mov tg_time_now, eax
+            sub eax, tg_time_start
+            mov tg_time_elapsed, eax
+            mov eax, tg_gravity
+            cmp tg_time_elapsed, eax
+            jle loop2
+            mov eax, tg_time_now
+            mov tg_time_start, eax
+            call move_down
+            cmp eax, 1
+            jne new_block
+            jmp loop2
+        new_block:
+            call update_arena
+            call check_full_lines
+            jmp loop1
+
+    ; call spawn_block
+    ; call move_right
+    ; call writedec
+    ; call crlf
+    ; call move_right
+    ; call writedec
+    ; call crlf
+    ; call move_right
+    ; call writedec
+    ; call crlf
+    ; call move_right
+    ; call writedec
+    ; call crlf
+    ; call move_right
+    ; call crlf
+    ; call writedec
+    ; call crlf
+    ; call print_arena
     exit
     
 main ENDP
+
+
+
+update_score PROC
+
+    mov ax, lines_cleared
+    mov ebx, 2
+    mul ebx
+    mov score, ax
+    ret
+
+update_score ENDP
+
+
+check_full_lines PROC
+
+    check_lines:
+        call is_line_full
+        cmp eax, 1
+        je call_clear_line
+        ret
+
+    call_clear_line:
+        call clear_line
+        call sleep_delay
+        call update_score
+        inc lines_cleared
+        jmp check_lines
+    ret
+
+check_full_lines ENDP
+
+
+
+take_input PROC
+
+    xor eax, eax
+    call readkey
+    
+    cmp al, 'a'
+    je call_move_left
+
+    cmp al, 'd'
+    je call_move_right
+
+    cmp al, 's'
+    je call_move_down
+
+    cmp al, ' '
+    je call_drop_down
+    
+    ret
+
+
+    call_move_left:
+        call move_left
+        ret
+
+    call_move_right:
+        call move_right
+        ret
+
+    call_move_down:
+        call move_down
+        ret
+
+    call_drop_down:
+        call drop_down
+        ret
+
+take_input ENDP
+
+
+drop_down PROC
+    drop_loop:
+        call move_down
+        cmp eax, 1
+        je drop_loop
+    ret
+drop_down ENDP
+
+
+move_left PROC
+    LOCAL new_x:BYTE
+    LOCAL new_y:BYTE
+    mov al, tg_block_x
+    mov new_x, al
+    mov al, tg_block_y
+    mov new_y, al
+    dec new_x
+    invoke no_collision, new_x, new_y
+    cmp eax, 1
+    jne return
+    dec tg_block_x
+    return:
+        ret
+move_left ENDP
+
+
+move_right PROC
+    LOCAL new_x:BYTE
+    LOCAL new_y:BYTE
+    mov al, tg_block_x
+    mov new_x, al
+    mov al, tg_block_y
+    mov new_y, al
+    inc new_x
+    invoke no_collision, new_x, new_y
+    cmp eax, 1
+    jne return
+    inc tg_block_x
+    return:
+        ret
+move_right ENDP
+
+
+move_down PROC
+    LOCAL new_x:BYTE
+    LOCAL new_y:BYTE
+    mov al, tg_block_x
+    mov new_x, al
+    mov al, tg_block_y
+    mov new_y, al
+    inc new_y
+    invoke no_collision, new_x, new_y
+    cmp eax, 1
+    jne return
+    inc tg_block_y
+    return:
+        ret
+move_down ENDP
+
+
+
+check_game_over PROC
+    LOCAL new_x:BYTE
+    LOCAL new_y:BYTE
+    mov al, tg_block_x
+    mov new_x, al
+    mov al, tg_block_y
+    mov new_y, al
+    inc new_y
+    invoke no_collision, new_x, new_y
+    cmp eax, 0
+    je gameover
+    ret
+    gameover:
+        call game_over
+check_game_over ENDP
+
+
+
+sleep_delay PROC
+    mov eax, 100
+    push eax
+    call sleep
+    ret
+sleep_delay ENDP
+
+
+game_over PROC
+    lea edx, gameover_msg
+    call writestring
+    exit
+game_over ENDP
+
 
 
 ; Spawns a block into the arena
@@ -165,7 +363,7 @@ update_arena ENDP
 ; ecx: cl; holds the tg_block's rows to iterate. ch; holds the tg_column's column to iterate
 ; edi: holds the address of the arena
 ; esi: holds the index of tg_block
-no_collision PROC
+no_collision PROC, tg_new_x:BYTE, tg_new_y:BYTE
     LOCAL tg_block_new_x:BYTE
     LOCAL tg_block_new_y:BYTE
     LOCAL tg_base_offset:BYTE   ; index value of the last character in tg_arena string, used to check if the block is at the base or not
@@ -176,11 +374,34 @@ no_collision PROC
     mov bl, tg_arena_width
     mul bl
     mov tg_base_offset, al
-    mov al, tg_block_x
+    mov al, tg_new_x
     mov tg_block_new_x, al
-    mov al, tg_block_y
+    mov al, tg_new_y
     mov tg_block_new_y, al
-    inc tg_block_new_y
+
+    ; getting the range of tg_block_x to be valid
+    mov tg_arena_left_wall, 0
+    mov tg_arena_right_wall, 9
+    xor eax, eax
+    xor ebx, ebx
+    mov al, tg_block_new_y
+    mov bl, tg_arena_width
+    mul ebx
+    mov bl, tg_arena_left_wall
+    add bl, al
+    mov tg_arena_left_wall, bl
+    mov bl, tg_arena_right_wall
+    add bl, al
+    mov tg_arena_right_wall, bl
+    ; call crlf
+    ; call writedec
+    ; call crlf
+    mov al, tg_arena_left_wall
+    ; call writedec
+    ; call crlf
+    mov al, tg_arena_right_wall
+    ; call writedec
+    ; call crlf
 
     ; calculating the tg_block offset in arena
     xor eax, eax
@@ -189,41 +410,47 @@ no_collision PROC
     mov bl, tg_arena_width
     mul ebx
     add al, tg_block_new_x
-    call crlf
-    call writedec
-    call crlf
+    ; call crlf
+    ; call writedec
+    ; call crlf
     
 
     ; scanning the arena
-    lea edi, tg_arena
-    ; add edi, eax            ; eax holds the arena index
-    ; xor eax, eax
+    lea edi, tg_arena       ; eax holds the arena index
     xor ebx, ebx            ; bl holds the tg_blocks value
     xor ecx, ecx            ; cl,ch used for counters
     mov cl, tg_block_size   ; checking the rows
     mov ch, tg_block_size   ; checking the columns
-    ; xor eax, eax
     xor esi, esi            ; tg_blocks index
     row_span:
-        ; call writedec
-        ; checks if the block index is in range of the 
-        ; cmp al, tg_arena_left_wall
-        ; jl ret_false
-        ; cmp al, tg_arena_right_wall
-        ; jg ret_false
-
         cmp ch, 0
         je ret_true     ; if the loop ends with no collision
+        ; call writedec
+        ; push eax
+        ; mov al, ' '
+        ; call writechar
+        ; pop eax
+        
+        ; checks if the block index is in range of the arena walls
+        mov bl, tg_arena_left_wall
+        cmp eax, ebx
+        jl check_left_wall_collision
+        no_left_wall_collision:
+            mov bl, tg_arena_right_wall
+            cmp eax, ebx
+            jg check_right_wall_collision
+        
+        no_right_wall_collision:
 
         mov bl, tg_blocks[esi]  ; get tg_blocks value
 
         ; printing the character just got
-        push eax
-        xor eax, eax
-        mov al, bl
-        call writechar
-        xor eax, eax
-        pop eax
+        ; push eax
+        ; xor eax, eax
+        ; mov al, bl
+        ; call writechar
+        ; xor eax, eax
+        ; pop eax
 
         cmp bl, '#'
         je check_collision_with_base
@@ -243,58 +470,45 @@ no_collision PROC
         add eax, 7      ; go to the next row
         inc esi         ; next tg_block character
         dec ch
-        ; add tg_arena_left_wall, 13
-        ; add tg_arena_right_wall, 13
-        call crlf
+        add tg_arena_left_wall, 10        ; add the arena width to get values for next row
+        add tg_arena_right_wall, 10
+        ; call crlf
+        ; call crlf
+        ; push eax
+        ; mov al, tg_arena_left_wall
+        ; call writedec
+        ; mov al, ' '
+        ; call writechar
+        ; mov al, tg_arena_right_wall
+        ; call writedec
+        ; pop eax
+        ; call crlf
         jmp row_span
 
     check_collision_with_base:
         mov bl, tg_base_offset
-        ; call crlf
-        ; call writedec
-        ; call crlf
-        ; push eax
-        ; mov eax, ebx
-        ; call crlf
-        ; call writedec
-        ; call crlf
-        ; pop eax
         cmp eax, ebx
-        ; cmp al, bl
         jl no_collision_with_base
-        ; jl print_no_collision
-        ; lea edx, no_collision_msg
-        ; call writestring
         jmp ret_false
 
-    print_no_collision:
-        lea edx, no_collision_msg
-        call writestring
-        jmp no_collision_with_base
-        exit
     check_collision_with_block:
-        ; push eax
-        ; mov al, '|'
-        ; call writechar
-        ; mov al, [edi+eax]
-        ; call writechar        
-        ; mov al, '|'
-        ; call writechar
-        ; call crlf
-        ; pop eax
         cmp bl, '#'
         je ret_false
         jmp no_collision_with_block
 
+    check_left_wall_collision:
+        mov bl, tg_blocks[esi]
+        cmp bl, '#'
+        jne no_left_wall_collision
+        jmp ret_false
+
+    check_right_wall_collision:
+        mov bl, tg_blocks[esi]
+        cmp bl, '#'
+        jne no_right_wall_collision
+        jmp ret_false
+
     ret_false:
-        ; mov ebx, eax
-        ; inc ebx
-        ; mov al, '|'
-        ; call writechar
-        ; mov al, [edi+ebx]
-        ; call writechar
-        ; mov al, '|'
-        ; call writechar
         xor eax, eax
         ret
 
@@ -306,13 +520,54 @@ no_collision ENDP
 
 
 
+is_line_full PROC
+    lea esi, tg_arena
+    mov eax, 140
+    mov ebx, 0
+    mov ecx, 10
+    loop_check_line:
+        mov dl, BYTE PTR [esi+eax]
+        cmp dl, '#'
+        jne return_false
+        inc eax
+        dec ecx
+        cmp ecx, 0
+        jne loop_check_line
+    
+    ; return_true:
+    xor eax, eax
+    inc eax
+    ret
+    return_false:
+        xor eax, eax
+        ret
+is_line_full ENDP
 
-; print_arena PROC
-;     call clr_scr
-;     mov edx, offset tg_arena
-;     call writestring
-;     ret
-; print_arena ENDP
+clear_line PROC
+    lea edi, tg_arena
+    xor edx, edx
+    mov eax, 140      ; last row index  : (tg_arena_height - 1) * tg_arena_width
+    mov ebx, 130      ; last row - 1 index  : (tg_arena_height - 2) * tg_arena_width
+    outer_loop:
+        cmp ebx, 0
+        je return
+        mov ecx, 10
+        inner_loop:
+            mov dl, BYTE PTR [edi+ebx]
+            mov BYTE PTR [edi+eax], dl
+            dec ecx
+            inc eax
+            inc ebx
+            cmp ecx, 0
+            jne inner_loop
+        sub eax, 20
+        sub ebx, 20
+        jmp outer_loop
+    return:
+        ret
+
+clear_line ENDP
+
 
 print_arena PROC
 
@@ -387,17 +642,25 @@ print_arena PROC
         mov BYTE PTR [edi+eax], dl
         inc eax
         curr_ar_loop:
+            ; call writedec
             cmp bl, tg_block_in_arena
             je place_block_in_arena
             not_solid_block:
                 mov dl, BYTE PTR [esi+ebx]
                 mov BYTE PTR [edi+eax], dl
                 inc eax
-            continue:
                 inc ebx
                 dec ecx
+                ; push eax
+                ; xor eax, eax
+                ; mov eax, ecx
+                ; call writedec
+                ; mov al, ' '
+                ; call writechar
+                ; pop eax
                 cmp ecx, 0
                 jne curr_ar_loop
+        continue:
         mov dl, tg_arena_wall
         mov BYTE PTR [edi+eax], dl
         inc eax
@@ -425,6 +688,14 @@ print_arena PROC
         mov ecx, 4
         sub ecx, edx
         pop eax
+
+        ; push eax
+        ; xor eax, eax
+        ; mov eax, ecx
+        ; call writedec
+        ; mov al, ' '
+        ; call writechar
+        ; pop eax
         loop_place:
             mov bl, tg_block_idx
             mov dl, tg_blocks[ebx]
@@ -448,6 +719,15 @@ print_arena PROC
                 inc eax
                 pop ebx     ; get the original ecx value
                 pop edx     ; get the original ebx value
+                ; push eax
+                ; xor eax, eax
+                ; mov eax, ebx
+                ; call writedec
+                ; mov al, ' '
+                ; call writechar
+                ; pop eax
+                cmp ebx, 1      ; if the counter for the arena loop is zero, terminate printing this row
+                je terminate_placing
                 dec ebx     ; decrement the original counter
                 inc edx     ; increment the original ebx value
                 push edx
@@ -463,6 +743,24 @@ print_arena PROC
         pop ecx
         pop ebx
         jmp continue
+        terminate_placing:
+            push edx
+            push ebx
+            pop ecx
+            pop ebx
+            inc ecx
+            dec ebx
+            ; push eax
+            ; xor eax, eax
+            ; mov eax, ecx
+            ; call writedec
+            ; mov al, ' '
+            ; call writechar
+            ; pop eax
+            inc tg_block_idx
+            ; add tg_block_in_arena, 7
+            dec tg_block_in_arena
+            jmp continue
 
         
     print_arena_base:
@@ -485,9 +783,25 @@ print_arena PROC
     inc eax
 
 
+    ; display tetris arena
     call clr_scr
+    ; call crlf
     mov edx, edi
     call writestring
+    call crlf
+
+    ; display score
+    lea edx, score_field
+    call writestring
+    mov ax, score
+    call writedec
+    call crlf
+
+    ; display lines cleared
+    lea edx, lines_cleared_field
+    call writestring
+    mov ax, lines_cleared
+    call writedec
     call crlf
 
     
