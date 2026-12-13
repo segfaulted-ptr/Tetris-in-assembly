@@ -60,7 +60,7 @@ allocation_msg BYTE "Heap Allocation Failed", 0
 ; spawn_block
 ; update arena
 ; print arena;
-; can_move_down
+; no_collision
 ; clr_scrn
 
 
@@ -68,84 +68,25 @@ allocation_msg BYTE "Heap Allocation Failed", 0
 main PROC
     call spawn_block
     ; call take_input
-    ; call move_down
-    ; call update_arena
-    ; lop:
-    call print_arena
-    inc tg_block_y
-    inc tg_block_x
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call update_arena
-    call spawn_block
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call print_arena
-    inc tg_block_y
-    mov eax, 1000
-    push eax
-    call sleep
-    call update_arena
-    ; call can_move_down
-    call crlf
-    call writedec
-    ;     cmp eax, 1
-    ;     je move_down
-    ;     call update_arena
-    ;     jmp spawn_new_block
-    ; move_down:
-    ;     inc tg_block_y
-    ;     mov eax, 1000
-    ;     push eax
-    ;     call sleep
-    ;     jmp lop
-    ; spawn_new_block:
-    ;     call spawn_block
-    ;     jmp lop
+    loop1:
+        call print_arena
+        call no_collision
+        ; call crlf
+        ; call writedec
+        cmp eax, 1
+        je move_down
+        call update_arena
+        jmp spawn_new_block
+        exit
+    move_down:
+        inc tg_block_y
+        mov eax, 1000
+        push eax
+        call sleep
+        jmp loop1
+    spawn_new_block:
+        call spawn_block
+        jmp loop1
     exit
     
 main ENDP
@@ -224,10 +165,11 @@ update_arena ENDP
 ; ecx: cl; holds the tg_block's rows to iterate. ch; holds the tg_column's column to iterate
 ; edi: holds the address of the arena
 ; esi: holds the index of tg_block
-can_move_down PROC
+no_collision PROC
     LOCAL tg_block_new_x:BYTE
     LOCAL tg_block_new_y:BYTE
     LOCAL tg_base_offset:BYTE   ; index value of the last character in tg_arena string, used to check if the block is at the base or not
+    
     ; initializing the x, y values and the base offset variable
     mov al, tg_arena_height
     mov tg_base_offset, al
@@ -239,6 +181,7 @@ can_move_down PROC
     mov al, tg_block_y
     mov tg_block_new_y, al
     inc tg_block_new_y
+
     ; calculating the tg_block offset in arena
     xor eax, eax
     xor ebx, ebx
@@ -285,6 +228,7 @@ can_move_down PROC
         cmp bl, '#'
         je check_collision_with_base
         no_collision_with_base:
+            mov bl, tg_blocks[esi]
             cmp BYTE PTR [edi+eax], bl
             je check_collision_with_block
         no_collision_with_block:
@@ -305,22 +249,29 @@ can_move_down PROC
         jmp row_span
 
     check_collision_with_base:
-        mov bh, tg_base_offset
-        call crlf
-        call writedec
-        call crlf
-        push eax
-        mov al, bh
-        call crlf
-        call writedec
-        call crlf
-        pop eax
-        cmp al, bh
+        mov bl, tg_base_offset
+        ; call crlf
+        ; call writedec
+        ; call crlf
+        ; push eax
+        ; mov eax, ebx
+        ; call crlf
+        ; call writedec
+        ; call crlf
+        ; pop eax
+        cmp eax, ebx
+        ; cmp al, bl
         jl no_collision_with_base
+        ; jl print_no_collision
         ; lea edx, no_collision_msg
         ; call writestring
         jmp ret_false
 
+    print_no_collision:
+        lea edx, no_collision_msg
+        call writestring
+        jmp no_collision_with_base
+        exit
     check_collision_with_block:
         ; push eax
         ; mov al, '|'
@@ -351,7 +302,7 @@ can_move_down PROC
         xor eax, eax
         inc eax
         ret
-can_move_down ENDP
+no_collision ENDP
 
 
 
