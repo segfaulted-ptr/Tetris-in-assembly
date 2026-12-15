@@ -43,7 +43,7 @@ tg_arena_wall BYTE 0bah  ; hex value of '║' character in unsigned ascii
 tg_arena_base BYTE 0c8h, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0cdh, 0bch, 0  ; hex array for "╚══════════╝" character array
 
 ; gravity timer
-tg_gravity DWORD 600
+tg_gravity DWORD 500    ; time (milliseconds) after which to pull the block down
 tg_time_start DWORD ?
 tg_time_now DWORD ?
 tg_time_elapsed DWORD ?
@@ -63,20 +63,12 @@ newline BYTE 0ah
 score_field BYTE "Score: ", 0
 lines_cleared_field BYTE "Lines cleared: ", 0
 
-; allocation stuff
+; heap allocation stuff
 allocation_msg BYTE "Heap Allocation Failed", 0
 
 
-; all the defined functions
-; spawn_block
-; update arena
-; clear lines
-; take input
-; print arena;
-; no_collision
-; clr_scrn
-.code
 
+.code
 no_collision PROTO, tg_new_x:BYTE, tg_new_y:BYTE
 
 

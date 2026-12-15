@@ -17,6 +17,5 @@ A clone of Classic Tetris game made in 32-bit x86 assembly using Irvine32 librar
 
 # Further Improvements
 - Piece rotation
-- All the classic Tetris pieces (L, J, T, I, Z, S, O)
 - Next piece in line
 - New scoring system
