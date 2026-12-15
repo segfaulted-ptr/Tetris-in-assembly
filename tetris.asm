@@ -2,7 +2,7 @@ INCLUDE Irvine32.inc
 
 .data
 ; tetris blocks (T S Z J L O I)
-tg_blocks BYTE "....", ".##.", ".##.", "....", 0    ; " ██ ", 0
+; tg_blocks BYTE "....", ".##.", ".##.", "....", 0    ; " ██ ", 0
 tg_all_blocks BYTE "....",".##.",".##.","....",     ; O
                    "....",".#..","###.","....",     ; T
                    ".#..",".#..",".#..",".#..",     ; I
@@ -11,7 +11,7 @@ tg_all_blocks BYTE "....",".##.",".##.","....",     ; O
                    ".#..",".#..","##..","....",     ; J
                    "#...","#...","##..","....",     ; L
                    0
-; tg_blocks BYTE "    ", " ## ", " ## ", "    ", 0    ; " ██ ", 0
+tg_blocks BYTE "    ", " ## ", " ## ", "    ", 0    ; " ██ ", 0
 tg_solid_block BYTE '#'
 tg_block_size BYTE 4
 tg_block_x BYTE 0
@@ -83,14 +83,13 @@ no_collision PROTO, tg_new_x:BYTE, tg_new_y:BYTE
 main PROC
     lea edx, hide_curser
     call WriteString
+    call randomize  ; set the seed for randomization
     call GetTickCount
     mov tg_time_start, eax
-    call writedec
-    call crlf
 loop1:
     call spawn_block
-    call check_game_over
     call print_arena
+    call check_game_over
 loop2:
     call take_input
     call print_arena
@@ -102,18 +101,18 @@ loop2:
     mov eax, tg_gravity
     cmp tg_time_elapsed, eax
     jle loop2
+
     mov eax, tg_time_now
     mov tg_time_start, eax
     call move_down
     cmp eax, 1
-    jne new_block
-    jmp loop2
-new_block:
+    je loop2
+
     call update_arena
     call check_full_lines
     jmp loop1
+
     exit
-    
 main ENDP
 
 
@@ -264,7 +263,7 @@ check_game_over ENDP
 
 
 sleep_delay PROC
-    mov eax, 100
+    mov eax, 70
     push eax
     call sleep
     ret
@@ -272,6 +271,7 @@ sleep_delay ENDP
 
 
 game_over PROC
+    call clr_scr
     lea edx, gameover_msg
     call writestring
     exit
@@ -280,6 +280,7 @@ game_over ENDP
 
 ; Spawns a block into the arena
 spawn_block PROC
+    call select_random_block
     mov tg_block_y, 0
     xor eax , eax
     mov al, tg_arena_width
@@ -291,6 +292,34 @@ spawn_block PROC
     xor ebx, ebx
     ret
 spawn_block ENDP
+
+select_random_block PROC
+    mov eax, 7  ; total number of different blocks
+    call randomrange
+
+    shl eax, 4  ; source blocks index
+    mov ebx, 0  ; dest block index
+
+    lea esi, tg_all_blocks
+    lea edi, tg_blocks
+    
+    mov ecx, 16
+    move_to_tg_blocks:
+        mov dl, BYTE PTR [esi+eax]
+        mov BYTE PTR [edi+ebx], dl
+        inc eax
+        inc ebx
+        push eax
+        mov eax, ecx
+        call writedec
+        xor eax, eax
+        mov al, ' '
+        call writechar
+        pop eax
+        loop move_to_tg_blocks
+    ret
+
+select_random_block ENDP
 
 
 ; updates the arena by placing the block into it
